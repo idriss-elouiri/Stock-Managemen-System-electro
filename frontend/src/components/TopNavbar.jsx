@@ -1,6 +1,6 @@
 "use client";
 
-import { FaBell, FaUserCircle, FaSearch, FaMoon, FaSun } from "react-icons/fa";
+import { FaBell, FaUserCircle, FaSearch, FaMoon, FaSun, FaSignOutAlt } from "react-icons/fa";
 import { useState, useEffect } from "react";
 
 const TopNavbar = ({ onMenuToggle }) => {
@@ -15,6 +15,25 @@ const TopNavbar = ({ onMenuToggle }) => {
 
     return () => clearInterval(interval);
   }, []);
+
+  const handleLogout = async () => {
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/auth/logout`,
+        {
+          method: "GET",
+          credentials: "include",
+        }
+      );
+
+      if (response.ok) {
+        // إعادة توجيه إلى صفحة تسجيل الدخول
+        window.location.href = "/";
+      }
+    } catch (error) {
+      console.error("Error logging out:", error);
+    }
+  };
 
   const toggleDarkMode = () => {
     setIsDarkMode(!isDarkMode);
@@ -59,6 +78,12 @@ const TopNavbar = ({ onMenuToggle }) => {
               Administrateur
             </span>
           </div>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-2 text-sm text-gray-700 hover:text-red-600 transition-colors"
+          >
+            <FaSignOutAlt /> تسجيل الخروج
+          </button>
         </div>
       </div>
     </header>

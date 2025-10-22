@@ -5,38 +5,47 @@ import dotenv from "dotenv";
 import productRouter from "./modules/product/product.route.js";
 import invoiceRouter from "./modules/invoice/invoice.route.js";
 import reportRouter from "./modules/report/report.route.js";
+import authRouter from "./modules/auth/auth.route.js";
+import usersRouter from "./modules/user/user.route.js";
+import cookieParser from "cookie-parser";
 
 const app = express();
 dotenv.config();
 
 connectDb();
 
+// Middleware order is important!
+app.use(cookieParser());
 app.use(express.json());
+
+// Enhanced CORS configuration
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL, // Your frontend origin
+    origin: process.env.FRONTEND_URL || "http://localhost:3000",
     credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "Cookie", "Set-Cookie"],
   })
 );
-app.use("/api/products", productRouter);
-app.use("/api/invoices", invoiceRouter); 
-app.use("/api/reports", reportRouter); // إضافة هذا السطر
 
+// Handle preflight requests
+app.options("*", cors());
+
+// Your routes
+app.use("/api/products", productRouter);
+app.use("/api/invoices", invoiceRouter);
+app.use("/api/reports", reportRouter);
+app.use("/api/auth", authRouter);
+app.use("/api/users", usersRouter);
 
 app.get("/*", (req, res) => {
   res.json("hello world");
 });
 
-const port = process.env.PORT || 3006;
-app.listen(port, () => {
-  console.log(`Server is running on port ${port}!`);
-});
-
+// Error handling middleware
 app.use((err, req, res, next) => {
-  const statusCode = err.statusCode || 500; // Default to 500 if not set
-  const message = err.message || "Internal Server Error"; // Default message
+  const statusCode = err.statusCode || 500;
+  const message = err.message || "Internal Server Error";
 
   console.error(err);
 
@@ -47,3 +56,7 @@ app.use((err, req, res, next) => {
   });
 });
 
+const port = process.env.PORT || 3006;
+app.listen(port, () => {
+  console.log(`Server is running on port ${port}!`);
+});
