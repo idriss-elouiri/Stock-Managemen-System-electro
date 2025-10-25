@@ -1,9 +1,9 @@
-import EmployeeAuth from "@/components/UserAuth";
+import EmployeeLogin from "@/components/UserAuth";
 
 export default function EmployeesAuthPage() {
   return (
     <>
-      <EmployeeAuth />
+      <EmployeeLogin />
     </>
   );
 }

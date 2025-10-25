@@ -59,9 +59,36 @@ export const getLowStockProducts = async (req, res, next) => {
   try {
     const { threshold = 5 } = req.query;
 
+    console.log(
+      "🔍 Recherche des produits à faible stock avec threshold:",
+      threshold
+    );
+
+    // 🔥 تصحيح: البحث عن المنتجات التي quantity <= minStockLevel أو quantity <= threshold
     const lowStockProducts = await Product.find({
-      quantity: { $lte: parseInt(threshold) },
+      $or: [
+        {
+          // الحالة 1: الكمية أقل من أو تساوي minStockLevel
+          $expr: { $lte: ["$quantity", "$minStockLevel"] },
+        },
+        {
+          // الحالة 2: الكمية أقل من أو تساوي threshold المحدد
+          quantity: { $lte: parseInt(threshold) },
+        },
+      ],
     }).sort({ quantity: 1 });
+
+    console.log("📦 Produits à faible stock trouvés:", lowStockProducts.length);
+    console.log(
+      "📊 Détails des produits:",
+      lowStockProducts.map((p) => ({
+        name: p.name,
+        quantity: p.quantity,
+        minStockLevel: p.minStockLevel,
+        meetsMinStock: p.quantity <= p.minStockLevel,
+        meetsThreshold: p.quantity <= parseInt(threshold),
+      }))
+    );
 
     res.status(200).json({
       success: true,
@@ -70,6 +97,7 @@ export const getLowStockProducts = async (req, res, next) => {
       threshold: parseInt(threshold),
     });
   } catch (error) {
+    console.error("❌ Erreur dans getLowStockProducts:", error);
     next(error);
   }
 };
@@ -174,7 +202,7 @@ export const getQuickStats = async (req, res, next) => {
   try {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    
+
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
@@ -183,26 +211,26 @@ export const getQuickStats = async (req, res, next) => {
       {
         $match: {
           status: "مكتمل",
-          createdAt: { $gte: today, $lt: tomorrow }
-        }
+          createdAt: { $gte: today, $lt: tomorrow },
+        },
       },
-      { $group: { _id: null, total: { $sum: "$total" } } }
+      { $group: { _id: null, total: { $sum: "$total" } } },
     ]);
 
     // عدد فواتير اليوم
     const todayInvoices = await Invoice.countDocuments({
       status: "مكتمل",
-      createdAt: { $gte: today, $lt: tomorrow }
+      createdAt: { $gte: today, $lt: tomorrow },
     });
 
     // المنتجات المنخفضة المخزون
     const lowStockCount = await Product.countDocuments({
-      quantity: { $lte: 5 }
+      quantity: { $lte: 5 },
     });
 
     // إجمالي المخزون
     const totalInventory = await Product.aggregate([
-      { $group: { _id: null, total: { $sum: "$quantity" } } }
+      { $group: { _id: null, total: { $sum: "$quantity" } } },
     ]);
 
     res.status(200).json({
@@ -211,8 +239,8 @@ export const getQuickStats = async (req, res, next) => {
         todaySales: todaySales[0]?.total || 0,
         todayInvoices,
         lowStockCount,
-        totalInventory: totalInventory[0]?.total || 0
-      }
+        totalInventory: totalInventory[0]?.total || 0,
+      },
     });
   } catch (error) {
     next(error);

@@ -18,6 +18,7 @@ import {
   FaChevronRight,
   FaUserShield,
   FaUser,
+  FaTags,
 } from "react-icons/fa";
 import { motion } from "framer-motion";
 
@@ -72,6 +73,45 @@ const UsersTable = ({
             )}
           </span>
         ),
+      },
+      {
+        id: "allowedCategories",
+        header: "الأصناف المسموحة",
+        accessorKey: "allowedCategories",
+        cell: ({ row }) => {
+          const isAdmin = row.original.isAdmin;
+          const categories = row.original.allowedCategories || [];
+          
+          if (isAdmin) {
+            return (
+              <span className="text-green-600 text-sm">جميع الأصناف</span>
+            );
+          }
+          
+          if (categories.length === 0) {
+            return (
+              <span className="text-blue-600 text-sm">جميع الأصناف</span>
+            );
+          }
+          
+          return (
+            <div className="flex flex-wrap gap-1 max-w-xs">
+              {categories.slice(0, 3).map((category, index) => (
+                <span
+                  key={index}
+                  className="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-full text-xs"
+                >
+                  {category}
+                </span>
+              ))}
+              {categories.length > 3 && (
+                <span className="bg-gray-100 text-gray-600 px-2 py-1 rounded-full text-xs">
+                  +{categories.length - 3}
+                </span>
+              )}
+            </div>
+          );
+        },
       },
       {
         id: "createdAt",

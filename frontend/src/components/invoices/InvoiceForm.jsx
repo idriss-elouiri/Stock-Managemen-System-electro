@@ -16,18 +16,24 @@ import {
 } from "react-icons/fa";
 import { useFormik } from "formik";
 import { toast } from "react-toastify";
+import { useSelector } from "react-redux";
 
 const InvoiceForm = ({ invoice, onSuccess, onCancel }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [products, setProducts] = useState([]);
+  const [filteredProducts, setFilteredProducts] = useState([]);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3006";
+
+  const { currentUser } = useSelector((state) => state.user);
+
   useEffect(() => {
     fetchProducts();
     if (!invoice) {
       formik.resetForm();
     }
   }, [invoice]);
+
   const fetchProducts = async () => {
     try {
       let allProducts = [];
@@ -35,7 +41,9 @@ const InvoiceForm = ({ invoice, onSuccess, onCancel }) => {
       let hasNext = true;
 
       while (hasNext) {
-        const response = await fetch(`${API_URL}/api/products?page=${page}`);
+        const response = await fetch(`${API_URL}/api/products?page=${page}`, {
+          credentials: "include",
+        });
         if (!response.ok) break;
 
         const data = await response.json();
@@ -46,6 +54,23 @@ const InvoiceForm = ({ invoice, onSuccess, onCancel }) => {
       }
 
       setProducts(allProducts);
+
+      // 🔥 تصفية المنتجات حسب صلاحيات المستخدم
+      if (
+        currentUser &&
+        !currentUser.isAdmin &&
+        currentUser.allowedCategories &&
+        currentUser.allowedCategories.length > 0
+      ) {
+        const filtered = allProducts.filter(
+          (product) =>
+            !product.category ||
+            currentUser.allowedCategories.includes(product.category)
+        );
+        setFilteredProducts(filtered);
+      } else {
+        setFilteredProducts(allProducts);
+      }
     } catch (error) {
       console.error("Erreur lors du chargement des produits:", error);
     }
@@ -61,18 +86,17 @@ const InvoiceForm = ({ invoice, onSuccess, onCancel }) => {
   };
 
   const formik = useFormik({
-    // داخل initialValues
     initialValues: {
       customerName: invoice?.customerName || "",
       customerPhone: invoice?.customerPhone || "",
       customerEmail: invoice?.customerEmail || "",
-      customerICE: invoice?.customerICE || "", // صححت هذا السطر
+      customerICE: invoice?.customerICE || "",
       dateCreation: invoice?.dateCreation || "",
       items:
         invoice?.items?.map((item) => ({
           productId: item.product?._id || item.product,
           quantity: item.quantity,
-          remise: item.remise || 0, // 👈 خصم لكل منتج
+          remise: item.remise || 0,
         })) || [],
       tax: invoice?.tax || 0,
       discount: invoice?.discount || 0,
@@ -88,14 +112,13 @@ const InvoiceForm = ({ invoice, onSuccess, onCancel }) => {
           : `${API_URL}/api/invoices`;
         const method = invoice ? "PUT" : "POST";
 
-        // في دالة onSubmit - أصلح هذا الجزء
         const itemsWithProductInfo = await Promise.all(
           values.items.map(async (item) => {
             const product = products.find((p) => p._id === item.productId);
             return {
               productId: item.productId,
               quantity: item.quantity,
-              remise: item.remise || 0, // 👈 أضف هذا السطر
+              remise: item.remise || 0,
               productName: product?.name,
               unitPrice: product?.price,
               productCode: product?.code,
@@ -110,6 +133,7 @@ const InvoiceForm = ({ invoice, onSuccess, onCancel }) => {
 
         const response = await fetch(url, {
           method,
+          credentials: "include",
           headers: {
             "Content-Type": "application/json",
           },
@@ -152,7 +176,7 @@ const InvoiceForm = ({ invoice, onSuccess, onCancel }) => {
           {
             productId: selectedProduct._id,
             quantity: 1,
-            remise: 0, // 👈 نبدأ بدون خصم
+            remise: 0,
           },
         ]);
       }
@@ -196,27 +220,22 @@ const InvoiceForm = ({ invoice, onSuccess, onCancel }) => {
         subtotal += lineSubtotal;
 
         if (item.remise !== "" && !isNaN(item.remise)) {
-          // remise خاصة بالمنتج
           const itemDiscount = (lineSubtotal * parseFloat(item.remise)) / 100;
           totalDiscountItems += itemDiscount;
         }
       }
     });
 
-    // remise générale تطبق على المجموع إلا إذا كان عند المنتج remise خاص
     const globalRemiseAmount =
       ((subtotal - totalDiscountItems) * globalRemiseRate) / 100;
 
     const totalDiscount = totalDiscountItems + globalRemiseAmount;
 
-    // montant HT après toutes les remises
     const ht = subtotal - totalDiscount;
 
-    // الضريبة (TVA) على المبلغ بعد الخصومات
     const taxRate = parseFloat(formik.values.tax) || 0;
     const taxAmount = (ht * taxRate) / 100;
 
-    // Net à Payer
     const total = ht + taxAmount;
 
     return { subtotal, totalDiscount, taxAmount, total };
@@ -373,7 +392,7 @@ const InvoiceForm = ({ invoice, onSuccess, onCancel }) => {
               <select
                 value={selectedProduct?._id || ""}
                 onChange={(e) => {
-                  const product = products.find(
+                  const product = filteredProducts.find(
                     (p) => p._id === e.target.value
                   );
                   setSelectedProduct(product);
@@ -381,7 +400,7 @@ const InvoiceForm = ({ invoice, onSuccess, onCancel }) => {
                 className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               >
                 <option value="">Sélectionner un produit</option>
-                {products
+                {filteredProducts
                   .filter((p) => p.quantity > 0)
                   .map((product) => (
                     <option key={product._id} value={product._id}>
@@ -439,7 +458,6 @@ const InvoiceForm = ({ invoice, onSuccess, onCancel }) => {
                     );
                     if (!product) return null;
 
-                    // تطبيق الخصم على مستوى المنتج
                     const remiseRate = parseFloat(item.remise) || 0;
                     const itemSubtotal = item.quantity * product.price;
                     const itemDiscount = (itemSubtotal * remiseRate) / 100;

@@ -13,7 +13,13 @@ import {
 } from "react-icons/fa";
 import { useFormik } from "formik";
 
-const ProductForm = ({ product, onSuccess, onCancel }) => {
+const ProductForm = ({
+  product,
+  onSuccess,
+  onCancel,
+  userCategories,
+  isAdmin,
+}) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3006";
 
@@ -38,6 +44,7 @@ const ProductForm = ({ product, onSuccess, onCancel }) => {
 
         const response = await fetch(url, {
           method,
+          credentials: "include",
           headers: {
             "Content-Type": "application/json",
           },
@@ -142,23 +149,56 @@ const ProductForm = ({ product, onSuccess, onCancel }) => {
           </div>
 
           {/* Catégorie */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Catégorie
-            </label>
-            <input
-              type="text"
-              name="category"
-              value={formik.values.category}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              className={inputClass(
-                formik.touched.category,
-                formik.errors.category
+          {isAdmin ? (
+            // المدير يرى حقل نص حر
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Catégorie
+              </label>
+              <input
+                type="text"
+                name="category"
+                value={formik.values.category}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                className={inputClass(
+                  formik.touched.category,
+                  formik.errors.category
+                )}
+                placeholder="Entrez la catégorie du produit"
+              />
+            </div>
+          ) : (
+            // المستخدم العادي يرى قائمة بالأصناف المسموحة فقط
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Catégorie *
+              </label>
+              <select
+                name="category"
+                value={formik.values.category}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                className={inputClass(
+                  formik.touched.category,
+                  formik.errors.category
+                )}
+                required
+              >
+                <option value="">Sélectionnez une catégorie</option>
+                {userCategories?.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+              {formik.touched.category && formik.errors.category && (
+                <p className="mt-1 text-sm text-red-600 flex items-center">
+                  <FaInfoCircle className="ml-1" /> {formik.errors.category}
+                </p>
               )}
-              placeholder="Entrez la catégorie du produit"
-            />
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Informations financières et stock */}

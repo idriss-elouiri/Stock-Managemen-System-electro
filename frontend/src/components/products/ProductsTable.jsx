@@ -32,6 +32,7 @@ const ProductsTable = ({
   onSearchChange,
   filterLowStock,
   onFilterLowStockChange,
+  canAddProduct,
 }) => {
   const [categoryFilter, setCategoryFilter] = useState("");
 
@@ -62,7 +63,7 @@ const ProductsTable = ({
             </tr>
           </thead>
           <tbody>
-            ${filteredData
+            ${data
               .map(
                 (p) => `
               <tr>
@@ -140,7 +141,7 @@ const ProductsTable = ({
             </span>
           ) : (
             "---"
-          ); // 👈 إذا ماكانش، ما يبان والو
+          );
         },
       },
       {
@@ -272,7 +273,12 @@ const ProductsTable = ({
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
               onClick={onAdd}
-              className="bg-white text-indigo-700 px-4 py-2.5 rounded-xl flex items-center font-medium shadow-md hover:shadow-lg transition-shadow"
+              disabled={!canAddProduct}
+              className={`px-4 py-2.5 rounded-xl flex items-center font-medium shadow-md hover:shadow-lg transition-shadow ${
+                canAddProduct
+                  ? "bg-white text-indigo-700"
+                  : "bg-gray-300 text-gray-500 cursor-not-allowed"
+              }`}
             >
               <FaPlus className="ml-2" /> Ajouter un Produit
             </motion.button>

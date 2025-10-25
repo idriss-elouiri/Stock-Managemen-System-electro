@@ -22,7 +22,7 @@ export default function AdminAuth() {
   const dispatch = useDispatch();
   const router = useRouter();
   const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-  
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData((prevData) => ({ ...prevData, [name]: value }));
@@ -36,12 +36,12 @@ export default function AdminAuth() {
     setLocalError("");
     setLocalSuccess("");
     dispatch(signInStart());
-    
+
     try {
       const res = await fetch(`${apiUrl}/api/auth/login`, {
         method: "POST",
         credentials: "include",
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(formData),
@@ -51,13 +51,15 @@ export default function AdminAuth() {
 
       if (!res.ok || data.success === false) {
         dispatch(signInFailure(data.message));
-        setLocalError(data.message || "فشل في تسجيل الدخول. يرجى المحاولة مرة أخرى.");
+        setLocalError(
+          data.message || "فشل في تسجيل الدخول. يرجى المحاولة مرة أخرى."
+        );
         return;
       }
-      
+
       if (res.ok) {
         dispatch(signInSuccess(data));
-        
+
         // تحقق من أن المستخدم مدير قبل التوجيه
         if (data.isAdmin) {
           setLocalSuccess(`مرحباً ${data.name}! جاري التوجيه...`);
@@ -80,14 +82,14 @@ export default function AdminAuth() {
     <div className="flex items-center justify-center min-h-screen bg-gray-100">
       <div className="w-full max-w-md p-8 space-y-6 bg-white shadow-md rounded-md">
         <h2 className="text-2xl font-bold text-center">تسجيل الدخول للإدارة</h2>
-        
+
         {/* رسالة النجاح */}
         {localSuccess && (
           <div className="p-3 bg-green-100 border border-green-400 text-green-700 rounded-md text-center">
             {localSuccess}
           </div>
         )}
-        
+
         <form className="space-y-4" onSubmit={handleSubmit}>
           <div>
             <label
@@ -149,7 +151,10 @@ export default function AdminAuth() {
 
             {/* رسائل الخطأ */}
             {(errorMessage || localError) && (
-              <p className="mt-2 text-sm text-red-600 text-center" id="error-message">
+              <p
+                className="mt-2 text-sm text-red-600 text-center"
+                id="error-message"
+              >
                 {errorMessage || localError}
               </p>
             )}

@@ -8,7 +8,7 @@ import {
   FaFilter,
   FaDownload,
   FaPrint,
-  FaSync
+  FaSync,
 } from "react-icons/fa";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -18,10 +18,10 @@ const Reports = () => {
   const [loading, setLoading] = useState(false);
   const [timeRange, setTimeRange] = useState("30days");
   const [topProductsLimit, setTopProductsLimit] = useState(10);
-  const [lowStockThreshold, setLowStockThreshold] = useState(5);
+  const [lowStockThreshold, setLowStockThreshold] = useState(50); // 🔥 غير من 5 إلى 50
   const [reportData, setReportData] = useState({});
   const [lowStockData, setLowStockData] = useState([]);
-  
+
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3006";
 
   useEffect(() => {
@@ -39,30 +39,45 @@ const Reports = () => {
       let params = new URLSearchParams();
 
       params.append("limit", topProductsLimit);
-      
+
       if (timeRange === "7days") {
         const startDate = new Date();
         startDate.setDate(startDate.getDate() - 7);
-        params.append("startDate", startDate.toISOString().split('T')[0]);
+        params.append("startDate", startDate.toISOString().split("T")[0]);
       } else if (timeRange === "30days") {
         const startDate = new Date();
         startDate.setDate(startDate.getDate() - 30);
-        params.append("startDate", startDate.toISOString().split('T')[0]);
+        params.append("startDate", startDate.toISOString().split("T")[0]);
       } else if (timeRange === "90days") {
         const startDate = new Date();
         startDate.setDate(startDate.getDate() - 90);
-        params.append("startDate", startDate.toISOString().split('T')[0]);
+        params.append("startDate", startDate.toISOString().split("T")[0]);
       }
 
       if (params.toString()) {
         url += `?${params.toString()}`;
       }
 
-      const response = await fetch(url);
-      if (!response.ok) throw new Error("Échec de la récupération des données de vente");
+      // 🔥 أضف credentials: "include" في جميع الطلبات
+      const response = await fetch(url, {
+        method: "GET",
+        credentials: "include", // 🔥 هذا السطر الحاسم
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(
+          errorData.message || "Échec de la récupération des données de vente"
+        );
+      }
+
       const data = await response.json();
       setReportData(data.data || {});
     } catch (err) {
+      console.error("Error fetching sales report:", err);
       toast.error(err.message);
     } finally {
       setLoading(false);
@@ -72,23 +87,96 @@ const Reports = () => {
   const fetchLowStockProducts = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${API_URL}/api/products?limit=100`);
-      if (!response.ok) throw new Error("Échec de la récupération des produits");
-      const data = await response.json();
-      
-      // Filtrer les produits à faible stock
-      const lowStockProducts = data.data.filter(product => 
-        product.quantity <= lowStockThreshold
+      // 🔥 حساب threshold تلقائياً بناءً على بيانات المنتجات
+      const productsResponse = await fetch(`${API_URL}/api/products/all`, {
+        method: "GET",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+
+      if (!productsResponse.ok) {
+        throw new Error("Échec de la récupération des produits");
+      }
+
+      const productsData = await productsResponse.json();
+      const allProducts = productsData.data || [];
+
+      // 🔥 البحث عن المنتجات التي quantity <= minStockLevel
+      const lowStockProducts = allProducts.filter(
+        (product) =>
+          product.minStockLevel && product.quantity <= product.minStockLevel
       );
-      
+
+      console.log(
+        "📦 Produits avec quantity <= minStockLevel:",
+        lowStockProducts
+      );
       setLowStockData(lowStockProducts);
     } catch (err) {
+      console.error("Error fetching low stock products:", err);
       toast.error(err.message);
     } finally {
       setLoading(false);
     }
   };
 
+  // دالة مساعدة لجميع طلبات API
+  const fetchWithAuth = async (url, options = {}) => {
+    const response = await fetch(url, {
+      credentials: "include", // 🔥 دائماً أرسل الـ cookies
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+      ...options,
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.message || "Request failed");
+    }
+
+    return response.json();
+  };
+
+  // تحديث الدوال باستخدام الدالة المساعدة
+  const fetchSalesReportV2 = async () => {
+    setLoading(true);
+    try {
+      let url = `${API_URL}/api/invoices/stats`;
+      let params = new URLSearchParams();
+
+      params.append("limit", topProductsLimit);
+
+      if (timeRange === "7days") {
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - 7);
+        params.append("startDate", startDate.toISOString().split("T")[0]);
+      } else if (timeRange === "30days") {
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - 30);
+        params.append("startDate", startDate.toISOString().split("T")[0]);
+      } else if (timeRange === "90days") {
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - 90);
+        params.append("startDate", startDate.toISOString().split("T")[0]);
+      }
+
+      if (params.toString()) {
+        url += `?${params.toString()}`;
+      }
+
+      const data = await fetchWithAuth(url);
+      setReportData(data.data || {});
+    } catch (err) {
+      console.error("Error fetching sales report:", err);
+      toast.error(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const renderTopProducts = () => (
     <div className="space-y-6">
@@ -105,7 +193,7 @@ const Reports = () => {
             <option value="20">Top 20 produits</option>
           </select>
         </div>
-        
+
         <div className="flex items-center bg-white rounded-xl p-3 shadow-sm">
           <FaFilter className="text-gray-400 ml-2" />
           <select
@@ -127,30 +215,45 @@ const Reports = () => {
               <table className="min-w-full">
                 <thead className="bg-gradient-to-r from-indigo-600 to-indigo-700 text-white">
                   <tr>
-                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">Produit</th>
-                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">Quantité vendue</th>
-                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">Revenus</th>
+                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">
+                      Produit
+                    </th>
+                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">
+                      Quantité vendue
+                    </th>
+                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">
+                      Revenus
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {reportData.topProducts.map((product, index) => (
-                    <tr key={product._id || index} className="hover:bg-gray-50 transition-colors">
+                    <tr
+                      key={product._id || index}
+                      className="hover:bg-gray-50 transition-colors"
+                    >
                       <td className="px-4 py-4 md:px-6 md:py-4">
                         <div className="flex items-center">
                           <div className="flex-shrink-0 h-8 w-8 md:h-10 md:w-10 bg-indigo-100 rounded-full flex items-center justify-center">
-                            <span className="font-bold text-indigo-600 text-sm md:text-base">{index + 1}</span>
+                            <span className="font-bold text-indigo-600 text-sm md:text-base">
+                              {index + 1}
+                            </span>
                           </div>
                           <div className="mr-3">
                             <p className="font-medium text-gray-900 text-sm md:text-base">
                               {product.productName || "Produit inconnu"}
                             </p>
                             {product.productCode && (
-                              <p className="text-xs md:text-sm text-gray-500">{product.productCode}</p>
+                              <p className="text-xs md:text-sm text-gray-500">
+                                {product.productCode}
+                              </p>
                             )}
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-4 md:px-6 md:py-4 font-medium text-sm md:text-base">{product.totalSold}</td>
+                      <td className="px-4 py-4 md:px-6 md:py-4 font-medium text-sm md:text-base">
+                        {product.totalSold}
+                      </td>
                       <td className="px-4 py-4 md:px-6 md:py-4 font-medium text-green-600 text-sm md:text-base">
                         {product.totalRevenue?.toLocaleString()} MAD
                       </td>
@@ -163,49 +266,76 @@ const Reports = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-white rounded-2xl p-4 md:p-6 shadow-lg">
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">Résumé des ventes</h3>
+              <h3 className="text-lg font-semibold text-gray-800 mb-4">
+                Résumé des ventes
+              </h3>
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-600 text-sm md:text-base">Ventes totales:</span>
+                  <span className="text-gray-600 text-sm md:text-base">
+                    Ventes totales:
+                  </span>
                   <span className="font-bold text-green-600 text-sm md:text-base">
                     {reportData.totalSales?.toLocaleString()} MAD
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-600 text-sm md:text-base">Nombre de factures:</span>
+                  <span className="text-gray-600 text-sm md:text-base">
+                    Nombre de factures:
+                  </span>
                   <span className="font-bold text-blue-600 text-sm md:text-base">
                     {reportData.invoiceCount}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-600 text-sm md:text-base">Moyenne par facture:</span>
+                  <span className="text-gray-600 text-sm md:text-base">
+                    Moyenne par facture:
+                  </span>
                   <span className="font-bold text-purple-600 text-sm md:text-base">
-                    {reportData.totalSales && reportData.invoiceCount 
-                      ? Math.round(reportData.totalSales / reportData.invoiceCount).toLocaleString() 
-                      : 0
-                    } MAD
+                    {reportData.totalSales && reportData.invoiceCount
+                      ? Math.round(
+                          reportData.totalSales / reportData.invoiceCount
+                        ).toLocaleString()
+                      : 0}{" "}
+                    MAD
                   </span>
                 </div>
               </div>
             </div>
 
             <div className="bg-white rounded-2xl p-4 md:p-6 shadow-lg">
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">Meilleurs produits</h3>
+              <h3 className="text-lg font-semibold text-gray-800 mb-4">
+                Meilleurs produits
+              </h3>
               <div className="space-y-3">
                 {reportData.topProducts.slice(0, 3).map((product, index) => (
-                  <div key={product._id || index} className="flex items-center justify-between">
-                    <span className="text-xs md:text-sm font-medium">{product.productName || "Produit inconnu"}</span>
+                  <div
+                    key={product._id || index}
+                    className="flex items-center justify-between"
+                  >
+                    <span className="text-xs md:text-sm font-medium">
+                      {product.productName || "Produit inconnu"}
+                    </span>
                     <div className="flex items-center">
                       <div className="w-16 md:w-20 bg-gray-200 rounded-full h-2 mr-2">
-                        <div 
-                          className="h-2 rounded-full bg-indigo-600" 
-                          style={{ 
-                            width: `${(product.totalRevenue / (reportData.topProducts[0]?.totalRevenue || 1)) * 100}%` 
+                        <div
+                          className="h-2 rounded-full bg-indigo-600"
+                          style={{
+                            width: `${
+                              (product.totalRevenue /
+                                (reportData.topProducts[0]?.totalRevenue ||
+                                  1)) *
+                              100
+                            }%`,
                           }}
                         ></div>
                       </div>
                       <span className="text-xs text-gray-500">
-                        {Math.round((product.totalRevenue / (reportData.topProducts[0]?.totalRevenue || 1)) * 100)}%
+                        {Math.round(
+                          (product.totalRevenue /
+                            (reportData.topProducts[0]?.totalRevenue || 1)) *
+                            100
+                        )}
+                        %
                       </span>
                     </div>
                   </div>
@@ -232,9 +362,11 @@ const Reports = () => {
             onChange={(e) => setLowStockThreshold(e.target.value)}
             className="bg-transparent border-none focus:ring-0"
           >
-            <option value="3">3 pièces ou moins</option>
-            <option value="5">5 pièces ou moins</option>
             <option value="10">10 pièces ou moins</option>
+            <option value="20">20 pièces ou moins</option>
+            <option value="50">50 pièces ou moins</option>{" "}
+            {/* 🔥 أضف هذا الخيار */}
+            <option value="100">100 pièces ou moins</option>
           </select>
         </div>
       </div>
@@ -246,22 +378,38 @@ const Reports = () => {
               <table className="min-w-full">
                 <thead className="bg-gradient-to-r from-orange-500 to-orange-600 text-white">
                   <tr>
-                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">Produit</th>
-                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">Code</th>
-                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">Stock actuel</th>
-                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">Prix</th>
+                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">
+                      Produit
+                    </th>
+                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">
+                      Code
+                    </th>
+                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">
+                      Stock actuel
+                    </th>
+                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">
+                      Prix
+                    </th>
+                    <th className="px-4 py-3 md:px-6 md:py-3 text-right">
+                      Catégorie
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {lowStockData.map((product) => (
-                    <tr key={product._id} className="hover:bg-gray-50 transition-colors">
+                    <tr
+                      key={product._id}
+                      className="hover:bg-gray-50 transition-colors"
+                    >
                       <td className="px-4 py-4 md:px-6 md:py-4">
                         <div className="flex items-center">
                           <div className="flex-shrink-0 h-8 w-8 md:h-10 md:w-10 bg-orange-100 rounded-full flex items-center justify-center">
                             <FaBox className="text-orange-600 text-sm md:text-base" />
                           </div>
                           <div className="mr-3">
-                            <p className="font-medium text-gray-900 text-sm md:text-base">{product.name}</p>
+                            <p className="font-medium text-gray-900 text-sm md:text-base">
+                              {product.name}
+                            </p>
                           </div>
                         </div>
                       </td>
@@ -271,15 +419,24 @@ const Reports = () => {
                         </span>
                       </td>
                       <td className="px-4 py-4 md:px-6 md:py-4">
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          product.quantity === 0 
-                            ? 'bg-red-100 text-red-800' 
-                            : 'bg-orange-100 text-orange-800'
-                        }`}>
+                        <span
+                          className={`px-2 py-1 rounded-full text-xs font-medium ${
+                            product.quantity === 0
+                              ? "bg-red-100 text-red-800"
+                              : "bg-orange-100 text-orange-800"
+                          }`}
+                        >
                           {product.quantity}
                         </span>
                       </td>
-                      <td className="px-4 py-4 md:px-6 md:py-4 font-medium text-sm md:text-base">{product.price?.toLocaleString()} MAD</td>
+                      <td className="px-4 py-4 md:px-6 md:py-4 font-medium text-sm md:text-base">
+                        {product.price?.toLocaleString()} MAD
+                      </td>
+                      <td className="px-4 py-4 md:px-6 md:py-4">
+                        <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
+                          {product.category || "Non catégorisé"}
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -288,26 +445,51 @@ const Reports = () => {
           </div>
 
           <div className="bg-white rounded-2xl p-4 md:p-6 shadow-lg">
-            <h3 className="text-lg font-semibold text-gray-800 mb-4">Résumé du stock faible</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+            <h3 className="text-lg font-semibold text-gray-800 mb-4">
+              Résumé du stock faible
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
               <div className="text-center p-3 md:p-4 bg-red-50 rounded-xl">
                 <p className="text-xl md:text-2xl font-bold text-red-600">
-                  {lowStockData.filter(p => p.quantity === 0).length}
+                  {lowStockData.filter((p) => p.quantity === 0).length}
                 </p>
-                <p className="text-xs md:text-sm text-red-800">Produits en rupture de stock</p>
+                <p className="text-xs md:text-sm text-red-800">
+                  Produits en rupture de stock
+                </p>
               </div>
               <div className="text-center p-3 md:p-4 bg-orange-50 rounded-xl">
                 <p className="text-xl md:text-2xl font-bold text-orange-600">
-                  {lowStockData.filter(p => p.quantity > 0 && p.quantity <= lowStockThreshold).length}
+                  {
+                    lowStockData.filter(
+                      (p) => p.quantity > 0 && p.quantity <= lowStockThreshold
+                    ).length
+                  }
                 </p>
-                <p className="text-xs md:text-sm text-orange-800">Produits à faible stock</p>
+                <p className="text-xs md:text-sm text-orange-800">
+                  Produits à faible stock
+                </p>
+              </div>
+              <div className="text-center p-3 md:p-4 bg-blue-50 rounded-xl">
+                <p className="text-xl md:text-2xl font-bold text-blue-600">
+                  {lowStockData.length}
+                </p>
+                <p className="text-xs md:text-sm text-blue-800">
+                  Total des alertes
+                </p>
               </div>
             </div>
           </div>
         </>
       ) : (
         <div className="bg-white rounded-2xl p-6 md:p-8 text-center">
-          <p className="text-gray-500">Aucun produit à faible stock</p>
+          <FaBox className="mx-auto text-4xl text-gray-300 mb-4" />
+          <p className="text-gray-500 text-lg mb-2">
+            Aucun produit à faible stock
+          </p>
+          <p className="text-gray-400 text-sm">
+            Tous vos produits ont un stock supérieur à {lowStockThreshold}{" "}
+            pièces
+          </p>
         </div>
       )}
     </div>
@@ -317,8 +499,12 @@ const Reports = () => {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 p-3 md:p-6">
       <div className="max-w-6xl mx-auto">
         <div className="mb-6">
-          <h1 className="text-xl md:text-3xl font-bold text-gray-800">Rapports et Statistiques</h1>
-          <p className="text-gray-600 mt-2 text-sm md:text-base">Analyse des performances des ventes et du stock</p>
+          <h1 className="text-xl md:text-3xl font-bold text-gray-800">
+            Rapports et Statistiques
+          </h1>
+          <p className="text-gray-600 mt-2 text-sm md:text-base">
+            Analyse des performances des ventes et du stock
+          </p>
         </div>
 
         {/* Barre de contrôle */}
@@ -346,7 +532,6 @@ const Reports = () => {
                 <FaBox className="ml-2" /> Stock faible
               </button>
             </div>
-
           </div>
         </div>
 

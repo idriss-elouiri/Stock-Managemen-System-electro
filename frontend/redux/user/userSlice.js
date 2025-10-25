@@ -15,9 +15,20 @@ const userSlice = createSlice({
       state.error = null;
     },
     signInSuccess: (state, action) => {
-      state.currentUser = action.payload;
+      state.currentUser = {
+        ...action.payload,
+        id: action.payload._id || action.payload.id,
+        allowedCategories: action.payload.allowedCategories || [],
+        isAdmin: action.payload.isAdmin || false,
+      };
       state.loading = false;
       state.error = null;
+
+      console.log("💾 بيانات المستخدم المخزنة في Redux:", {
+        name: state.currentUser.name,
+        isAdmin: state.currentUser.isAdmin,
+        allowedCategories: state.currentUser.allowedCategories,
+      });
     },
     signInFailure: (state, action) => {
       state.loading = false;

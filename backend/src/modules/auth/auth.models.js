@@ -22,6 +22,11 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // 🔥 الحقل الجديد: الأصناف المسموحة للمستخدم
+    allowedCategories: {
+      type: [String], // مصفوفة من الأصناف
+      default: [] // إذا كانت فارغة، يمكنه الوصول لجميع الأصناف (للمديرين)
+    }
   },
   { timestamps: true }
 );

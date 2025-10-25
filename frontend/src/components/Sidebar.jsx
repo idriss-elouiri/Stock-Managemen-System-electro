@@ -39,9 +39,9 @@ const Sidebar = () => {
     };
   }, []);
 
-  // العناصر الأساسية للمدير فقط
+  // عناصر القائمة للمديرين فقط
   const adminMenuItems = [
-    { name: "المنتجات", href: "/", icon: FaBox, adminOnly: true },
+    { name: "المنتجات", href: "/products", icon: FaBox, adminOnly: true },
     {
       name: "الفواتير",
       href: "/invoices",
@@ -52,8 +52,19 @@ const Sidebar = () => {
     { name: "المستخدمين", href: "/users", icon: FaUsers, adminOnly: true },
   ];
 
+  // عناصر القائمة للموظفين
+  const employeeMenuItems = [
+    { name: "المنتجات", href: "/products", icon: FaBox, adminOnly: false },
+    {
+      name: "الفواتير",
+      href: "/invoices",
+      icon: FaFileInvoiceDollar,
+      adminOnly: false,
+    },
+  ];
+
   // تحديد القائمة بناءً على صلاحية المستخدم
-  const menuItems = isAdmin ? adminMenuItems : [];
+  const menuItems = currentUser?.isAdmin ? adminMenuItems : employeeMenuItems;
 
   const userRole = isAdmin ? "مشرف النظام" : "غير مصرح";
 
@@ -75,11 +86,11 @@ const Sidebar = () => {
       {/* Sidebar */}
       <aside
         className={`
-        fixed md:relative top-0 left-0 h-full bg-gradient-to-br from-purple-900 via-indigo-900 to-blue-900 text-white 
-        shadow-2xl z-50 transition-all duration-300 ease-in-out
-        ${isCollapsed ? "w-64" : "w-0 md:w-20"}
-        overflow-hidden
-      `}
+          fixed md:relative top-0 left-0 h-full bg-gradient-to-br from-purple-900 via-indigo-900 to-blue-900 text-white 
+          shadow-2xl z-50 transition-all duration-300 ease-in-out
+          ${isCollapsed ? "w-64" : "w-0 md:w-20"}
+          overflow-hidden
+        `}
       >
         <div className="p-4 border-b border-indigo-700/50 flex items-center justify-between h-16">
           <div
@@ -132,11 +143,11 @@ const Sidebar = () => {
                 key={item.name}
                 href={item.href}
                 className={`flex items-center gap-4 py-3 px-4 rounded-xl transition-all group relative overflow-hidden
-                  ${
-                    isActive
-                      ? "bg-gradient-to-r from-amber-500/90 to-orange-500/90 shadow-lg"
-                      : "hover:bg-indigo-700/50 backdrop-blur-sm"
-                  }`}
+                    ${
+                      isActive
+                        ? "bg-gradient-to-r from-amber-500/90 to-orange-500/90 shadow-lg"
+                        : "hover:bg-indigo-700/50 backdrop-blur-sm"
+                    }`}
                 onClick={() => isMobile && setIsCollapsed(false)}
               >
                 <div

@@ -26,6 +26,7 @@ const Invoices = () => {
 
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3006";
 
+  // في ملف Invoices.js أو InvoicesTable.js في الفرونت اند
   const fetchInvoices = async () => {
     try {
       setLoading(true);
@@ -35,7 +36,13 @@ const Invoices = () => {
       if (searchTerm) params.append("customerName", searchTerm);
       if (params.toString()) url += `?${params.toString()}`;
 
-      const response = await fetch(url);
+      const response = await fetch(url, {
+        credentials: "include", // 🔥 هذا السطر ضروري
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+
       if (!response.ok) throw new Error("Échec de la récupération des données");
       const data = await response.json();
       setInvoices(data.data || []);
@@ -45,7 +52,6 @@ const Invoices = () => {
       setLoading(false);
     }
   };
-
   useEffect(() => {
     fetchInvoices();
   }, [statusFilter, searchTerm]);
