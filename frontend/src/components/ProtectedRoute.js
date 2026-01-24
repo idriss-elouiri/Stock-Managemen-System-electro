@@ -13,12 +13,12 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
     if (!currentUser) {
       router.push("/employeesAuth");
       return;
-    }
+      }
 
-    if (adminOnly && !currentUser.isAdmin) {
-      router.push("/products");
-      return;
-    }
+      if (adminOnly && !currentUser.isAdmin) {
+        router.push("/products");
+        return;
+      }
   }, [currentUser, router, adminOnly]);
 
   if (!currentUser) {

@@ -1,10 +1,13 @@
 import Invoices from "@/components/invoices/Invoices";
-import Layout from "@/components/Layout"
+import Layout from "@/components/Layout";
+import ProtectedRoute from "@/components/ProtectedRoute";
 
 export default function InvoicesPage() {
-    return (
-        <Layout>
-            <Invoices />
-        </Layout>
-    );
+  return (
+    <ProtectedRoute>
+      <Layout>
+        <Invoices />
+      </Layout>
+    </ProtectedRoute>
+  );
 }

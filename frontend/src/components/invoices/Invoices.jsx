@@ -174,7 +174,7 @@ const Invoices = () => {
     margin-bottom: 10px;
   }
   .logo {
-    max-height: 350px; /* نقص الحجم باش يبان مناسب */
+    max-height: 250px; /* نقص الحجم باش يبان مناسب */
     margin: 0; /* نشيل auto اللي كانت كاتخليه فالوسط */
   }
   .facture-info {

@@ -69,9 +69,9 @@ const Sidebar = () => {
   const userRole = isAdmin ? "مشرف النظام" : "غير مصرح";
 
   // إذا لم يكن هناك مستخدم أو لم يكن مديراً، لا تعرض الـ sidebar
-  if (!currentUser || !isAdmin) {
-    return null;
-  }
+ if (!currentUser) {
+  return null;
+}
 
   return (
     <>
